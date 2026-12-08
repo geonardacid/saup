@@ -146,7 +146,6 @@ header{background:var(--g);color:var(--cream);padding:22px 0 26px}
   <div class="card"><h3>Seedlings given by MAO</h3><div class="cbox"><canvas id="cSeed"></canvas></div></div>
   <div class="card"><h3>Crops farmers plan to plant</h3><div class="cbox"><canvas id="cPlan"></canvas></div></div>
   <div class="card"><h3>Did the project help?</h3><div class="cbox"><canvas id="cHelp"></canvas></div></div>
-  <div class="card full"><h3>Farmers by barangay</h3><div class="cbox" id="bgyBox" style="height:320px"><canvas id="cBgy"></canvas></div></div>
  </div>
 </section>
 
@@ -479,10 +478,6 @@ function renderCharts(){
  const [sl,sv]=tally('seedling',opts.seedlings);chart('cSeed','bar',sl,sv,'#c9a24a',true);
  const [pl,pv]=tally('planned',opts.planned);chart('cPlan','bar',pl,pv,'#7c8f5a',true);
  chart('cHelp','bar',['Yes','Partly','No'],['Yes','Partly','No'].map(v=>farmers.filter(f=>f.u_helped===v).length),['#3f9a4f','#e3b23c','#c8402f']);
- const bc=new Map();farmers.forEach(f=>{const b=f.brgy||'No barangay';bc.set(b,(bc.get(b)||0)+1)});
- const be=[...bc].sort((a,b)=>b[1]-a[1]||a[0].localeCompare(b[0]));
- $('bgyBox').style.height=Math.max(220,be.length*26+40)+'px';
- chart('cBgy','bar',be.map(x=>x[0]),be.map(x=>x[1]),'#34443a',true);
 }
 function renderLog(){
  const sel=$('logWho'),cur=sel.value,who=[...new Set(logList.map(l=>l.by).filter(Boolean))].sort();
