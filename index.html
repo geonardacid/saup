@@ -113,7 +113,7 @@ header{background:var(--g);color:var(--cream);padding:22px 0 26px}
 .upd{display:grid;grid-template-columns:minmax(0,1fr);gap:0}
 .upd-hd{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;margin-bottom:8px}
 .upd-hd select{min-height:44px;padding:0 12px;border:1px solid var(--line);border-radius:10px;background:#fff}
-.log{list-style:none;margin:0;padding:0;max-height:330px;overflow:auto}
+.log{list-style:none;margin:0;padding:0 4px 0 0;overflow-y:auto;scrollbar-gutter:stable}
 .log li{display:grid;grid-template-columns:11.5em 12em minmax(0,1fr);gap:12px;padding:9px 4px;border-bottom:1px solid var(--line);font-size:15px}
 .log time{color:var(--mute);white-space:nowrap;font-variant-numeric:tabular-nums}
 .log b{font-weight:600}
@@ -153,6 +153,8 @@ header{background:var(--g);color:var(--cream);padding:22px 0 26px}
 .tbl-hd{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;margin-bottom:12px}
 .tbl-hd input,.tbl-hd select{min-height:44px;padding:0 12px;border:1px solid var(--line);border-radius:10px;background:#fff}
 .scroll{overflow-x:auto}
+.regbox{overflow:auto;scrollbar-gutter:stable}
+.regbox thead th{position:sticky;top:0;background:var(--card);z-index:1;box-shadow:0 1px 0 var(--line)}
 table{width:100%;border-collapse:collapse;font-size:15px}
 th,td{padding:10px 8px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
 th{font-weight:600;color:var(--mute);font-size:14px}
@@ -166,14 +168,14 @@ td.num{text-align:right}
  <div class="wrap">
   <div class="card">
    <div class="tbl-hd">
-    <h2 style="font-size:24px">Farmer register</h2>
+    <h2 style="font-size:24px">Farmer register <small id="regCount" style="font-size:15px;font-weight:400;color:var(--mute)"></small></h2>
     <div style="display:flex;gap:8px;flex-wrap:wrap">
      <input id="q" type="search" placeholder="Search name, address, crop" aria-label="Search">
      <select id="fBrgy" aria-label="Filter by barangay"><option value="">All barangays</option></select>
      <select id="fStage" aria-label="Filter by progress"><option value="">All progress</option></select>
     </div>
    </div>
-   <div class="scroll"><table class="stack"><thead><tr><th>Name</th><th>Age</th><th>Sex</th><th>Barangay</th><th>Crops</th><th>Consultation</th><th>Samaaralan</th><th>Progress</th><th>Last edited by</th><th></th></tr></thead><tbody id="tbody"></tbody></table></div>
+   <div class="regbox" id="regbox"><table class="stack"><thead><tr><th>Name</th><th>Age</th><th>Sex</th><th>Barangay</th><th>Crops</th><th>Consultation</th><th>Samaaralan</th><th>Progress</th><th>Last edited by</th><th></th></tr></thead><tbody id="tbody"></tbody></table></div>
    <div class="empty" id="empty" hidden>No farmers yet. <button class="btn pri" id="addBtn2">+ Add the first farmer</button> <button class="btn" id="sampleBtn">Load sample data</button></div>
   </div>
   <p style="font-size:13px;color:var(--mute)" id="note"></p>
@@ -447,10 +449,13 @@ function renderTop(){
 }
 function renderTable(){
  const q=$('q').value.trim().toLowerCase();
- const rows=farmers.filter(f=>(!q||[f.name,f.brgy,f.address,f.crops,f.planned,f.seedling].join(' ').toLowerCase().includes(q))&&shown(f));
+ const rows=farmers.filter(f=>(!q||[f.name,f.brgy,f.address,f.crops,f.planned,f.seedling].join(' ').toLowerCase().includes(q))&&shown(f))
+  .sort((a,b)=>String(a.name||'').trim().localeCompare(String(b.name||'').trim(),undefined,{sensitivity:'base'}));
  $('empty').hidden=farmers.length>0;
  const lbl=(!SHEET||canEdit())?'Edit':'View';
  $('tbody').innerHTML=rows.map(f=>{const s=STAGES[stage(f)];return `<tr><td><b>${esc(f.name)}</b></td><td class="num">${esc(f.age)}</td><td>${esc(f.sex)}</td><td>${esc(f.brgy||'')}${f.address?`<br><small style="color:var(--mute)">${esc(f.address)}</small>`:''}</td><td>${esc(f.crops)}</td><td>${esc(yn(f.consult))}</td><td>${esc(yn(f.sama))}</td><td><span class="chip"><i style="background:${s.c}"></i>${esc(s.t)}</span></td><td>${esc(f.updated_by||'')}${f.updated?`<br><small style="color:var(--mute)">${esc(f.updated)}</small>`:''}</td><td><button class="rowbtn" data-id="${esc(f.id)}">${lbl}</button></td></tr>`}).join('');
+ $('regCount').textContent=rows.length?'· '+rows.length+(rows.length===1?' farmer':' farmers')+(rows.length>5?' (scroll to see all)':''):'';
+ fitBox($('regbox'),'#tbody tr',5,$('regbox').querySelector('thead'));
 }
 $('legend').addEventListener('click',e=>{const b=e.target.closest('button[data-st]');if(!b)return;const v=b.dataset.st;$('fStage').value=$('fStage').value===v?'':v;refilter()});
 function refilter(){renderTop();renderTable();drawMap(false)}
@@ -482,10 +487,14 @@ function renderCharts(){
 function renderLog(){
  const sel=$('logWho'),cur=sel.value,who=[...new Set(logList.map(l=>l.by).filter(Boolean))].sort();
  sel.innerHTML='<option value="">Everyone</option>'+who.map(w=>`<option${w===cur?' selected':''}>${esc(w)}</option>`).join('');
- const list=logList.filter(l=>!sel.value||l.by===sel.value);
+ const list=logList.filter(l=>!sel.value||l.by===sel.value).slice().sort((a,b)=>String(b.time).localeCompare(String(a.time)));
  $('log').innerHTML=list.length?list.map(l=>{const has=farmers.some(f=>f.id===l.id);const nm=l.name?(has?`<a data-id="${esc(l.id)}">${esc(l.name)}</a>`:esc(l.name)):'';
   return `<li><time>${esc(l.time)}</time><span><span class="who${l.by===editor?' me':''}">${esc(l.by)}</span></span><span><b>${esc(l.action)}</b> ${nm}${l.details?`<small class="det">${esc(l.details)}</small>`:''}</span></li>`}).join(''):'<li style="display:block;color:var(--mute)">No updates yet.</li>';
+ $('log').scrollTop=0;fitBox($('log'),'li',3);
 }
+function fitBox(box,sel,n,head){box.style.maxHeight='';requestAnimationFrame(()=>{const items=[...box.querySelectorAll(sel)];if(items.length<=n){box.style.maxHeight='';return}
+ const h=(head&&head.offsetHeight||0)+items.slice(0,n).reduce((t,el)=>t+el.getBoundingClientRect().height,0);box.style.maxHeight=Math.ceil(h)+2+'px'})}
+let fitT;window.addEventListener('resize',()=>{clearTimeout(fitT);fitT=setTimeout(()=>{fitBox($('regbox'),'#tbody tr',5,$('regbox').querySelector('thead'));fitBox($('log'),'li',3)},200)});
 $('log').addEventListener('click',e=>{const a=e.target.closest('a[data-id]');if(a)openForm(a.dataset.id)});
 $('logWho').addEventListener('change',renderLog);
 function renderAll(fit){renderTop();renderTable();renderCharts();drawMap(fit);if(SHEET)renderLog()}
